@@ -6,9 +6,8 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 Iniciando seed do banco de dados...');
 
-  // Limpa as tabelas (ordem importa por causa das foreign keys)
-  await prisma.transfer.deleteMany();
-  await prisma.user.deleteMany();
+  // Limpa as tabelas e reinicia os ids, para os exemplos do README valerem sempre
+  await prisma.$executeRaw`TRUNCATE TABLE "transfers", "users" RESTART IDENTITY`;
 
   // Cria usuários comuns
   const user1 = await prisma.user.create({

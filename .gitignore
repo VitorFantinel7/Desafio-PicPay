@@ -27,6 +27,3 @@ coverage/
 # OS
 .DS_Store
 Thumbs.db
-
-# Prisma
-prisma/migrations/**/migration_lock.toml

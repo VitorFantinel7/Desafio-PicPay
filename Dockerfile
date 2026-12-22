@@ -6,6 +6,9 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# O Prisma 5 procura o OpenSSL em /lib, mas o Alpine atual o instala em /usr/lib
+RUN ln -s /usr/lib/libssl.so.3 /lib/libssl.so.3
+
 # Copia arquivos de dependências
 COPY package*.json ./
 COPY prisma ./prisma/
@@ -20,6 +23,9 @@ RUN npx prisma generate
 FROM node:20-alpine
 
 WORKDIR /app
+
+# O Prisma 5 procura o OpenSSL em /lib, mas o Alpine atual o instala em /usr/lib
+RUN ln -s /usr/lib/libssl.so.3 /lib/libssl.so.3
 
 # Copia dependências instaladas
 COPY --from=builder /app/node_modules ./node_modules
