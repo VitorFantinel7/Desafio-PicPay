@@ -2,6 +2,7 @@
 // Responsável por todas as operações de banco relacionadas a transferências
 
 const prisma = require('../database/prisma');
+const AppError = require('../errors/AppError');
 
 const transferRepository = {
   // Cria uma transferência (usado dentro de transação)
@@ -49,29 +50,35 @@ const transferRepository = {
   // Isso garante que se algo der errado, tudo é revertido
   async executeTransfer(payerId, payeeId, value) {
     return prisma.$transaction(async (tx) => {
-      // 1. Debita do pagador
-      const payer = await tx.user.update({
-        where: { id: payerId },
-        data: {
-          balance: { decrement: value }
+      // Debita só se ainda houver saldo no momento do UPDATE. A checagem feita
+      // no service pode estar desatualizada se outra transferência terminou antes.
+      const debit = async () => {
+        const { count } = await tx.user.updateMany({
+          where: { id: payerId, balance: { gte: value } },
+          data: { balance: { decrement: value } }
+        });
+        if (count === 0) {
+          throw new AppError('Saldo insuficiente para concluir a transferência');
         }
-      });
+      };
 
-      // 2. Credita no recebedor
-      const payee = await tx.user.update({
-        where: { id: payeeId },
-        data: {
-          balance: { increment: value }
-        }
-      });
+      const credit = () =>
+        tx.user.update({
+          where: { id: payeeId },
+          data: { balance: { increment: value } }
+        });
 
-      // 3. Registra a transferência
+      // Atualiza as contas sempre em ordem de id, para que transferências
+      // cruzadas (A→B e B→A) não travem uma à outra (deadlock)
+      const steps = payerId < payeeId ? [debit, credit] : [credit, debit];
+      for (const step of steps) await step();
+
+      const payer = await tx.user.findUnique({ where: { id: payerId } });
+      const payee = await tx.user.findUnique({ where: { id: payeeId } });
+
+      // Registra a transferência
       const transfer = await tx.transfer.create({
-        data: {
-          value: value,
-          payerId: payerId,
-          payeeId: payeeId
-        }
+        data: { value, payerId, payeeId }
       });
 
       return { transfer, payer, payee };

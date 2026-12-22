@@ -89,8 +89,8 @@ src/
 
 ```bash
 # Clone o repositório
-git clone <seu-repositorio>
-cd picpay-simplificado
+git clone https://github.com/VitorFantinel7/Desafio-PicPay.git
+cd Desafio-PicPay
 
 # Inicie os containers
 docker-compose up -d
@@ -102,8 +102,8 @@ docker-compose up -d
 
 ```bash
 # Clone o repositório
-git clone <seu-repositorio>
-cd picpay-simplificado
+git clone https://github.com/VitorFantinel7/Desafio-PicPay.git
+cd Desafio-PicPay
 
 # Instale as dependências
 npm install
@@ -238,6 +238,15 @@ Os testes cobrem:
 - ✅ Saldo insuficiente
 - ✅ Serviço autorizador negando
 - ✅ Falha na notificação (não deve bloquear)
+- ✅ Transferências simultâneas sem saldo negativo nem deadlock
+
+Os testes de concorrência usam um PostgreSQL de verdade e são pulados sem `TEST_DATABASE_URL`. Para rodar, use um banco só de testes:
+
+```bash
+export TEST_DATABASE_URL="postgresql://postgres:postgres@localhost:5432/picpay_test?schema=public"
+DATABASE_URL=$TEST_DATABASE_URL npx prisma db push
+npm test
+```
 
 ## 🤔 Decisões Técnicas
 
@@ -263,6 +272,8 @@ Os testes cobrem:
 ### Transações no Banco
 
 Utilizei transações do Prisma (`$transaction`) para garantir atomicidade nas transferências. Se qualquer etapa falhar, todas as alterações são revertidas.
+
+O débito só acontece se o saldo ainda for suficiente no momento do `UPDATE`. Assim, duas transferências simultâneas não gastam o mesmo dinheiro. As contas são atualizadas sempre em ordem de id, para evitar deadlock em transferências cruzadas.
 
 ### Notificações Assíncronas
 
